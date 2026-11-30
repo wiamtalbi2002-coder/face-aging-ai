@@ -1,0 +1,11 @@
+﻿.venv/
+__pycache__/
+data/
+outputs/
+weights/
+*.pth
+*.pt
+*.onnx
+*.safetensors
+*.dat
+.ipynb_checkpoints/
