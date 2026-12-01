@@ -11,3 +11,4 @@ weights/
 .ipynb_checkpoints/
 mlflow.db
 mlflow.db
+third_party/
