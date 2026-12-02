@@ -87,7 +87,7 @@ def age_faces(img_bgr, ages):
         inp = torch.cat([x, torch.full((1, 256, 256), a / 100.0)]).unsqueeze(0)
         with torch.no_grad():
             y = net(inp, randomize_noise=False, resize=False)[0]
-        outs.append(_to_pil(y).resize((256, 256), Image.LANCZOS))
+        outs.append(_to_pil(y))
     return aligned, outs
 
 
@@ -101,6 +101,6 @@ if __name__ == "__main__":
         sys.exit()
     strip = Image.new("RGB", (256 * (len(ages) + 1), 256))
     for i, im in enumerate([aligned] + outs):
-        strip.paste(im, (256 * i, 0))
-    strip.save("outputs/sam_cpu_test.jpg")
+        strip.paste(im.resize((256, 256)), (256 * i, 0))
+    strip.save("outputs/sam_cpu_test.jpg"); outs[-2].save("outputs/sam_cpu_age60_full.jpg", quality=95); outs[-2].save("outputs/sam_cpu_age60_full.jpg", quality=95)
     print(f"Done in {time.time() - t0:.1f}s -> outputs/sam_cpu_test.jpg")
