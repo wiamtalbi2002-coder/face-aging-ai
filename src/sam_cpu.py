@@ -6,6 +6,7 @@ from argparse import Namespace
 import cv2
 import numpy as np
 import torch
+torch.set_num_threads(max(1, (os.cpu_count() or 4) - 2))
 from PIL import Image
 
 SAM_DIR = os.path.join(os.path.dirname(__file__), "..", "third_party", "SAM")
