@@ -12,3 +12,19 @@ weights/
 mlflow.db
 mlflow.db
 third_party/
+
+# MLOps pipeline outputs
+.venv-mlops/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+pytest-report.xml
+calibrator.joblib
+mlruns/
+mlartifacts/
+results.jtl
+jmeter-report/
+api.log
+release/
+.env

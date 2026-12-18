@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+python-multipart
+numpy
+opencv-python-headless
+scikit-learn
+joblib
+prometheus-client
+prometheus-fastapi-instrumentator

@@ -1,0 +1,227 @@
+name: Chronos MLOps CI-CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chronos-production
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.11"
+  ZOO: https://github.com/opencv/opencv_zoo/raw/main/models
+
+jobs:
+
+  # ======================================
+  # JOB 1 : CODE QUALITY
+  # ======================================
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install tools
+        run: pip install ruff black
+      - name: Ruff
+        run: ruff check service tests performance
+      - name: Black
+        run: black --check service tests performance
+
+  # ======================================
+  # JOB 2 : UNIT TESTS
+  # ======================================
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: pip install -r requirements-ci.txt
+      - name: Pytest
+        run: |
+          python -m pytest -v \
+            --cov=service.main \
+            --cov-report=xml \
+            --junitxml=pytest-report.xml
+      - name: Save test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            coverage.xml
+            pytest-report.xml
+
+  # ======================================
+  # JOB 3 : SONARQUBE
+  # ======================================
+  sonarqube:
+    needs: [quality, tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-reports
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+  # ======================================
+  # JOB 4 : MODEL TRAINING (SAM age calibrator)
+  # ======================================
+  training:
+    needs: sonarqube
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: pip install -r requirements-ci.txt
+      - name: Train and validate model
+        run: python -m service.train
+      - name: Save trained model
+        uses: actions/upload-artifact@v4
+        with:
+          name: trained-model
+          path: calibrator.joblib
+      - name: Save MLflow reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-reports
+          path: |
+            mlflow.db
+            mlruns/
+            mlartifacts/
+
+  # ======================================
+  # JOB 5 : PERFORMANCE TESTS
+  # ======================================
+  performance:
+    needs: training
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: pip install -r requirements-api.txt
+      - name: Download trained model
+        uses: actions/download-artifact@v4
+        with:
+          name: trained-model
+      - name: Download face models (YuNet + SFace)
+        run: |
+          mkdir -p weights
+          curl -fSL "$ZOO/face_detection_yunet/face_detection_yunet_2023mar.onnx" \
+            -o weights/face_detection_yunet_2023mar.onnx
+          curl -fSL "$ZOO/face_recognition_sface/face_recognition_sface_2021dec.onnx" \
+            -o weights/face_recognition_sface_2021dec.onnx
+          ls -la weights
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install JMeter
+        run: |
+          curl -fSL \
+            https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz \
+            -o jmeter.tgz
+          tar -xzf jmeter.tgz
+      - name: Start FastAPI
+        run: |
+          nohup uvicorn service.main:app \
+            --host 127.0.0.1 \
+            --port 8000 > api.log 2>&1 &
+          for i in {1..30}; do
+            if curl -fs http://localhost:8000/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - name: Execute JMeter
+        run: |
+          apache-jmeter-5.6.3/bin/jmeter \
+            -n \
+            -t performance/test.jmx \
+            -l results.jtl \
+            -e \
+            -o jmeter-report
+      - name: Validate performance
+        run: python performance/check_results.py
+      - name: Save performance reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-reports
+          path: |
+            results.jtl
+            jmeter-report/
+            api.log
+      - name: Prepare application package
+        run: |
+          mkdir release
+          cp -r service weights release/
+          cp requirements-api.txt release/requirements.txt
+          cp calibrator.joblib release/
+      - name: Save application package
+        uses: actions/upload-artifact@v4
+        with:
+          name: application
+          path: release/
+
+  # ======================================
+  # JOB 6 : AZURE DEPLOYMENT
+  # ======================================
+  deploy:
+    needs: performance
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Download validated application
+        uses: actions/download-artifact@v4
+        with:
+          name: application
+          path: release
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy to Azure
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          package: release
+      - name: Smoke tests
+        env:
+          APP_URL: ${{ vars.AZURE_WEBAPP_URL }}
+        run: |
+          curl --fail --retry 12 --retry-all-errors --retry-delay 10 \
+            "$APP_URL/health"
+          curl --fail "$APP_URL/metrics"
+          curl --fail -X POST "$APP_URL/calibrate" \
+            -H "Content-Type: application/json" \
+            -d '{"target_age": 30}'
