@@ -33,7 +33,7 @@ def load_data(path=DATA):
 def candidates():
     return {
         "LinearRegression": LinearRegression(),
-        "Polynomial2": make_pipeline(PolynomialFeatures(2), LinearRegression()),
+        "Polynomial3": make_pipeline(PolynomialFeatures(3), LinearRegression()),
         "Isotonic": IsotonicRegression(out_of_bounds="clip"),
     }
 
