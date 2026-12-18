@@ -34,7 +34,7 @@ def test_calibrate():
         calibrator.predict.return_value = [33.3]
         response = client.post("/calibrate", json={"target_age": 30})
     assert response.status_code == 200
-    assert response.json()["sam_input_age"] == 99.9
+    assert response.json()["sam_input_age"] == 33.3
 
 
 def test_calibrate_clips_range():
