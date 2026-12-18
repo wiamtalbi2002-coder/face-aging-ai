@@ -1,3 +1,4 @@
+import json
 import csv
 import math
 
@@ -22,3 +23,4 @@ print("P95:", p95, "ms")
 
 if error_rate > MAX_ERROR_RATE or p95 > MAX_P95_MS:
     raise ValueError("Performance validation failed")
+
