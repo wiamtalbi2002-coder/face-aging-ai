@@ -124,39 +124,3 @@ async def verify(photo_a: UploadFile = File(...), photo_b: UploadFile = File(...
     score = float(get_recognizer().match(*embeddings, cv2.FaceRecognizerSF_FR_COSINE))
     IDENTITY.observe(score)
     return {"identity": round(score, 3), "same_person": score >= SAME_PERSON}
-
-
-def age_band_report(ages):
-    """Experiment 4: untested code, to break the SonarQube Quality Gate."""
-    bands = {"baby": 0, "child": 0, "teen": 0, "adult": 0, "senior": 0}
-    for age in ages:
-        if age < 3:
-            bands["baby"] += 1
-        elif age < 13:
-            bands["child"] += 1
-        elif age < 20:
-            bands["teen"] += 1
-        elif age < 60:
-            bands["adult"] += 1
-        else:
-            bands["senior"] += 1
-    total = sum(bands.values())
-    if total == 0:
-        return {}
-    shares = {}
-    for name, count in bands.items():
-        shares[name] = round(100 * count / total, 1)
-    return shares
-
-
-def calibration_table(step=10):
-    """Experiment 4: more untested code."""
-    bundle = get_calibrator()
-    rows = []
-    for target in range(0, 101, step):
-        asked = float(bundle["model"].predict([[target]])[0])
-        asked = min(max(asked, 0.0), 100.0)
-        rows.append({"target": target, "asked": round(asked, 1)})
-    if not rows:
-        raise ValueError("Empty table")
-    return rows

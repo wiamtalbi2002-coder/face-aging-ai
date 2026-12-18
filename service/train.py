@@ -19,7 +19,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import PolynomialFeatures
 
 DATA = "service/calib/sam_calibration.csv"
-MAX_MAE = 3.0  # validation gate, in years
+MAX_MAE = 0.1  # validation gate, in years
 
 
 def load_data(path=DATA):
