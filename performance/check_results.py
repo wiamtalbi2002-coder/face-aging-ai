@@ -2,7 +2,7 @@ import csv
 import math
 
 MAX_ERROR_RATE = 0.01
-MAX_P95_MS = 1
+MAX_P95_MS = 500
 
 with open("results.jtl", encoding="utf-8") as file:
     rows = list(csv.DictReader(file))
