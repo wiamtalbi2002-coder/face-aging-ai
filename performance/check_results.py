@@ -10,7 +10,7 @@ with open("results.jtl", encoding="utf-8") as file:
 if not rows:
     raise ValueError("No JMeter results")
 
-errors = sum(row['success'].lower() != "true" for row in rows)
+errors = sum(row["success"].lower() != "true" for row in rows)
 times = sorted(int(row["elapsed"]) for row in rows)
 
 error_rate = errors / len(rows)
